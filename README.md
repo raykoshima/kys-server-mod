@@ -14,7 +14,9 @@ When the player clicks the buttons:
 - **✔accept** kills them. The death message is `<you> tell <player> to kys and they do`.
 - **❌reject** sends you a message that they rejected the request.
 
-A request expires after 60 seconds. The buttons run `/kysaccept <name>` and `/kysreject <name>`.
+A request expires after 60 seconds.
+
+The server console, RCON and command blocks can also run `/kys <player>`. The request then comes from `Server`, and the death message is `Server tell <player> to kys and they do`. The buttons run `/kysaccept <name>` and `/kysreject <name>`.
 
 ## Install
 

@@ -27,11 +27,14 @@ import java.util.concurrent.ConcurrentHashMap;
 
 final class KysCommands {
     private static final long REQUEST_TIMEOUT_MS = 60_000;
+    private static final String SERVER_NAME = "Server";
+    /** Request key for non-player senders. Player names cannot contain '-', so it never collides. */
+    private static final String SERVER_KEY = "-server";
 
     /** target UUID -> (lowercase requester name -> request). */
     private static final Map<UUID, Map<String, Request>> PENDING = new ConcurrentHashMap<>();
 
-    private record Request(String requesterName, long expiresAt) {
+    private record Request(String requesterName, boolean fromServer, long expiresAt) {
         boolean expired() {
             return System.currentTimeMillis() > expiresAt;
         }
@@ -62,7 +65,8 @@ final class KysCommands {
     }
 
     private static int request(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        ServerPlayer requester = ctx.getSource().getPlayerOrException();
+        // Players send as themselves; the console, command blocks and RCON send as "Server".
+        ServerPlayer requester = ctx.getSource().getPlayer();
         ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
 
         if (target == requester) {
@@ -70,14 +74,16 @@ final class KysCommands {
             return 0;
         }
 
-        String requesterName = requester.getGameProfile().getName();
+        boolean fromServer = requester == null;
+        String requesterName = fromServer ? SERVER_NAME : requester.getGameProfile().getName();
+        String key = fromServer ? SERVER_KEY : requesterName.toLowerCase(Locale.ROOT);
         PENDING.computeIfAbsent(target.getUUID(), k -> new ConcurrentHashMap<>())
-                .put(requesterName.toLowerCase(Locale.ROOT), new Request(requesterName, System.currentTimeMillis() + REQUEST_TIMEOUT_MS));
+                .put(key, new Request(requesterName, fromServer, System.currentTimeMillis() + REQUEST_TIMEOUT_MS));
 
         MutableComponent msg = Component.literal(requesterName + " request you to kys ")
-                .append(button("[✔accept]", ChatFormatting.GREEN, "/kysaccept " + requesterName, "Accept and die"))
+                .append(button("[✔accept]", ChatFormatting.GREEN, "/kysaccept " + key, "Accept and die"))
                 .append(Component.literal(" "))
-                .append(button("[❌reject]", ChatFormatting.RED, "/kysreject " + requesterName, "Reject the request"));
+                .append(button("[❌reject]", ChatFormatting.RED, "/kysreject " + key, "Reject the request"));
         target.sendSystemMessage(msg);
 
         ctx.getSource().sendSuccess(
@@ -104,9 +110,14 @@ final class KysCommands {
             Component deathMessage = Component.literal(req.requesterName() + " tell " + targetName + " to kys and they do");
             target.hurt(new KysDamageSource(target, deathMessage), Float.MAX_VALUE);
         } else {
-            ServerPlayer requester = ctx.getSource().getServer().getPlayerList().getPlayerByName(req.requesterName());
-            if (requester != null) {
-                requester.sendSystemMessage(Component.literal(targetName + " rejected your kys request.").withStyle(ChatFormatting.RED));
+            Component rejected = Component.literal(targetName + " rejected your kys request.").withStyle(ChatFormatting.RED);
+            if (req.fromServer()) {
+                ctx.getSource().getServer().sendSystemMessage(rejected);
+            } else {
+                ServerPlayer requester = ctx.getSource().getServer().getPlayerList().getPlayerByName(req.requesterName());
+                if (requester != null) {
+                    requester.sendSystemMessage(rejected);
+                }
             }
             ctx.getSource().sendSuccess(() -> Component.literal("Rejected kys request from " + req.requesterName() + "."), false);
         }
