@@ -18,6 +18,8 @@ A request expires after 60 seconds. The buttons run `/kysaccept <name>` and `/ky
 
 The server console, RCON and command blocks can also run `/kys <player>`. The request then comes from `Server`, and the death message is `Server tell <player> to kys and they do`.
 
+<img width="1340" height="716" alt="image" src="https://github.com/user-attachments/assets/391eba85-34bd-4784-9242-89b3998d891f" />
+
 ## Install
 
 Download `kys_server_mod-<version>.jar` from [Releases](../../releases) and put it in the `mods` folder of your NeoForge 1.21.1 server.
